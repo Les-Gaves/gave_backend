@@ -1,0 +1,110 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum CategoryStatus {
+  electronics
+  clothing
+  food
+  other
+
+  @@map("category_status")
+}
+
+enum UserRole {
+  user
+  admin
+
+  @@map("user_role")
+}
+
+enum OrderStatus {
+  pending
+  paid
+  processing
+  shipped
+  delivered
+  cancelled
+  refunded
+
+  @@map("order_status")
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  articles  Article[]
+
+  @@map("categories")
+}
+
+model Article {
+  id          Int        @id @default(autoincrement())
+  name        String
+  categoryId  Int?       @map("category_id")
+  description String?
+  imagePath   String?    @map("image_path") @db.VarChar(255)
+  price       Decimal    @default(0) @db.Decimal(10, 2)
+  stock       Int        @default(0)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  cartItems   CartItem[]
+
+  @@map("articles")
+}
+
+model User {
+  id        String    @id
+  firstName String?   @map("first_name")
+  lastName  String?   @map("last_name")
+  phone     String?
+  email     String    @unique
+  role      UserRole  @default(user)
+  createdAt DateTime  @default(now()) @map("created_at")
+  carts     Cart[]
+  orders    Order[]
+
+  @@map("users")
+}
+
+model Cart {
+  id        Int        @id @default(autoincrement())
+  userId    String?    @map("user_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+  user      User?      @relation(fields: [userId], references: [id])
+  cartItems CartItem[]
+  order     Order?
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  cartId    Int      @map("cart_id")
+  articleId Int      @map("article_id")
+  quantity  Int      @default(1)
+  cart      Cart     @relation(fields: [cartId], references: [id])
+  article   Article  @relation(fields: [articleId], references: [id])
+
+  @@map("cart_items")
+}
+
+model Order {
+  id              Int         @id @default(autoincrement())
+  userId          String      @map("user_id")
+  cartId          Int         @unique @map("cart_id")
+  status          OrderStatus @default(pending)
+  totalAmount     Decimal     @map("total_amount") @db.Decimal(10, 2)
+  shippingAddress String?     @map("shipping_address")
+  orderedAt       DateTime    @default(now()) @map("ordered_at")
+  validatedAt     DateTime?   @map("validated_at")
+  user            User        @relation(fields: [userId], references: [id])
+  cart            Cart        @relation(fields: [cartId], references: [id])
+
+  @@map("orders")
+}

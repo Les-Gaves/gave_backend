@@ -5,14 +5,7 @@ dotenv.config();
 export interface AppConfig {
   port: number;
   nodeEnv: string;
-  db: {
-    user?: string;
-    password?: string;
-    name?: string;
-    host?: string;
-    port: number;
-    instanceUnixSocket?: string;
-  };
+  databaseUrl?: string;
   gcs: {
     bucketName?: string;
     projectId?: string;
@@ -28,14 +21,7 @@ export interface AppConfig {
 export const config: AppConfig = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
-  db: {
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    name: process.env.DB_NAME,
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: parseInt(process.env.DB_PORT || '5432', 10),
-    instanceUnixSocket: process.env.INSTANCE_UNIX_SOCKET || undefined
-  },
+  databaseUrl: process.env.DATABASE_URL,
   gcs: {
     bucketName: process.env.GCS_BUCKET_NAME,
     projectId: process.env.GOOGLE_CLOUD_PROJECT,

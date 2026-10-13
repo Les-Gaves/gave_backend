@@ -4,6 +4,7 @@ import app from '../app';
 import http from 'http';
 import debugModule from 'debug';
 import { config } from '../config/env';
+import { closeDb } from '../config/db';
 
 const debug = debugModule('gave_backend:server');
 
@@ -60,3 +61,19 @@ function onListening(): void {
     : 'port ' + (addr ? addr.port : port);
   debug('Listening on ' + bind);
 }
+
+async function gracefulShutdown(signal: string): Promise<void> {
+  debug(`Received ${signal}, shutting down gracefully`);
+  server.close(async () => {
+    try {
+      await closeDb();
+      process.exit(0);
+    } catch (err) {
+      console.error('Error closing database connection', err);
+      process.exit(1);
+    }
+  });
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
