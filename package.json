@@ -1,0 +1,27 @@
+{
+  "name": "gave_backend",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node ./dist/bin/www.js",
+    "dev": "tsx watch ./src/bin/www.ts"
+  },
+  "dependencies": {
+    "debug": "~2.6.9",
+    "dotenv": "^18.0.7",
+    "express": "~4.16.1",
+    "firebase-admin": "^14.5.0",
+    "http-errors": "~1.6.3",
+    "morgan": "~1.9.1"
+  },
+  "devDependencies": {
+    "@types/debug": "^4.1.13",
+    "@types/express": "^5.0.6",
+    "@types/http-errors": "^2.0.5",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
