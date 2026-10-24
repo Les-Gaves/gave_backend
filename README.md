@@ -1,11 +1,12 @@
 # gave_backend
 
-Express-based REST API built with TypeScript, Prisma ORM, PostgreSQL (Prisma ORM, and Firebase Authentication.
+Express-based REST API built with TypeScript, Prisma ORM, PostgreSQL and Firebase Authentication.
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18+)
+- [Node.js](https://nodejs.org/) (v20.19+, required by Prisma 7)
 - npm
+- Docker (optional, for a local PostgreSQL database)
 
 ## Installation
 
@@ -24,16 +25,55 @@ cp .env.example .env
 ```
 
 Key environment variables:
+
 - `PORT`: Server port (default: `3000`)
 - `NODE_ENV`: Application environment (`development` / `production`)
-- `DATABASE_URL`: PostgreSQL connection URL (e.g. `postgresql://user:pass@host:port/db?schema=public`)
-- `DATABASE_URL`: PostgreSQL connection URL (e.g. `postgresql://user:pass@host:port/db?schema=public` or Cloud SQL socket URI)
+- `DATABASE_URL`: PostgreSQL connection URL (e.g. `postgresql://user:pass@host:port/db?schema=public`, or a Cloud SQL socket URI)
 - `GCS_BUCKET_NAME`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS`: Google Cloud Storage configuration
-- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: Firebase Admin authentication credentials
+- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: Firebase Admin credentials. The private key must be on a single line, wrapped in double quotes, with the literal `\n` sequences from the service account JSON file.
+
+Never commit the `.env` file or the service account JSON file.
+
+## Local Database
+
+Start a disposable PostgreSQL instance with Docker:
+
+```bash
+docker run -d --name gave-pg -e POSTGRES_USER=gave -e POSTGRES_PASSWORD=gave \
+  -e POSTGRES_DB=gave_db -p 5432:5432 postgres:16
+```
+
+Then set this in `.env`:
+
+```
+DATABASE_URL=postgresql://gave:gave@127.0.0.1:5432/gave_db?schema=public
+```
+
+If port 5432 is already in use, run the container with `-p 5433:5432` and use `5433` in the URL. Then create the tables and generate the client:
+
+```bash
+npm run prisma:migrate
+npm run prisma:generate
+```
+
+## First Administrator
+
+User roles are stored in the database. After the account has called `POST /api/users/sync` once, promote it with:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'user@example.com';
+```
+
+With the local Docker database:
+
+```bash
+docker exec gave-pg psql -U gave -d gave_db \
+  -c "UPDATE users SET role='admin' WHERE email='user@example.com';"
+```
 
 ## Prisma ORM Commands
 
-Generate Prisma client:
+Generate the Prisma client:
 
 ```bash
 npm run prisma:generate
@@ -53,7 +93,7 @@ npm run prisma:studio
 
 ## Running the Application
 
-### Development (Live Reload)
+### Development (live reload)
 
 ```bash
 npm run dev
@@ -61,7 +101,7 @@ npm run dev
 
 ### Build
 
-Generate Prisma client and compileGenerate Prisma client and compile TypeScript to JavaScript (`dist/`):
+Generate the Prisma client and compile TypeScript to JavaScript (`dist/`):
 
 ```bash
 npm run build
@@ -75,13 +115,13 @@ Run the compiled application:
 npm start
 ```
 
-### Start with custom port
+### Custom port
 
 ```bash
 PORT=8080 npm start
 ```
 
-### Start with debug logs enabled
+### Debug logs
 
 ```bash
 DEBUG=gave_backend:* npm run dev
@@ -89,33 +129,62 @@ DEBUG=gave_backend:* npm run dev
 
 ## API Endpoints
 
-| Method | Endpoint | Auth Required | Description | Response Example |
-|---|---|---|---|---|
-| `GET` | `/` | No | Root endpoint | `{"title":"Express"}` |
-| `GET` | `/users` | No | Users resource endpoint | `{"message":"respond with a resource"}` |
-| `GET` | `/users/me` | Yes (`Bearer <token>`) | Current authenticated user | `{"user":{"uid":"...","email":"..."}}` |
+Base URL: `/api` (except `/` and `/health`).
+Authentication: `Authorization: Bearer <Firebase_ID_token>`.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/` | Public | Root endpoint |
+| GET | `/health` | Public | Database and bucket status (200 / 503) |
+| POST | `/api/users/sync` | User | Creates the user and their cart on first call |
+| GET | `/api/users/me` | User | Profile and `cart_id` |
+| GET | `/api/categories` | Public | List of categories |
+| GET | `/api/articles?category_id=` | Public | List of articles (optional category filter) |
+| POST | `/api/articles` | Admin | Creates an article |
+| GET | `/api/cart` | User | Active cart with articles and subtotal |
+| POST | `/api/cart/items` | User | Adds an article `{ article_id, quantity }` |
+| PUT | `/api/cart/items/:id` | User | Updates the quantity `{ quantity }` |
+| DELETE | `/api/cart/items/:id` | User | Removes a cart line |
+| POST | `/api/orders` | User | Turns the active cart into an order `{ shipping_address }` |
+| GET | `/api/orders` | User / Admin | Own orders (admin: all orders) |
+| PATCH | `/api/orders/:id/status` | Admin | Updates the order status `{ status }` |
+| POST | `/api/files/upload-url` | Admin | Signed upload URL `{ filename, content_type }` |
+| POST | `/api/files/confirm` | Admin | Links an uploaded file to an article `{ article_id, path }` |
+| GET | `/api/files/read-url?path=` | Public | Signed read URL |
+
+Order statuses: `pending`, `paid`, `processing`, `shipped`, `delivered`, `cancelled`, `refunded`.
+The `validated_at` timestamp is set once, the first time an order reaches `paid`, `processing`, `shipped` or `delivered`.
 
 ## Testing Endpoints
 
-Test public endpoints:
+Public endpoints:
 
 ```bash
-# Root endpoint
 curl http://localhost:3000/
-
-# Users endpoint
-curl http://localhost:3000/users
-
-# 404 handler test
-curl http://localhost:3000/not-found
+curl http://localhost:3000/health
+curl http://localhost:3000/api/categories
+curl http://localhost:3000/api/articles
 ```
 
-Test authenticated endpoint:
+Authenticated endpoints. First get a Firebase ID token (replace `WEB_API_KEY` with the web API key of the Firebase project):
 
 ```bash
-# Without token (returns 401)
-curl http://localhost:3000/users/me
-
-# With Firebase ID token
-curl -H "Authorization: Bearer <FIREBASE_ID_TOKEN>" http://localhost:3000/users/me
+TOKEN=$(curl -s -X POST \
+  "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=WEB_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"test@example.com","password":"PASSWORD","returnSecureToken":true}' \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["idToken"])')
 ```
+
+Then call the API:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/users/sync
+curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/cart
+curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"article_id":1,"quantity":2}' http://localhost:3000/api/cart/items
+curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"shipping_address":"12 Main Street, Pau"}' http://localhost:3000/api/orders
+```
+
+Without a token, protected endpoints return `401`. The token expires after one hour.
