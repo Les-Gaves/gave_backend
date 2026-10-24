@@ -3,7 +3,9 @@ import express, { Request, Response, NextFunction } from 'express';
 import logger from 'morgan';
 
 import indexRouter from './routes/index';
-import usersRouter from './routes/users';
+import healthRouter from './routes/health';
+import apiRouter from './routes/api';
+import { errorHandler } from './middlewares/error.middleware';
 
 const app = express();
 
@@ -12,17 +14,13 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
 app.use('/', indexRouter);
-app.use('/users', usersRouter);
+app.use('/health', healthRouter);
+app.use('/api', apiRouter);
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   next(createError(404));
 });
 
-app.use((err: HttpError, req: Request, res: Response, next: NextFunction) => {
-  res.status(err.status || 500).json({
-    message: err.message,
-    error: req.app.get('env') === 'development' ? err : {}
-  });
-});
+app.use(errorHandler);
 
 export default app;
