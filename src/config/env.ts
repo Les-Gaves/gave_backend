@@ -6,6 +6,7 @@ export interface AppConfig {
   port: number;
   nodeEnv: string;
   databaseUrl?: string;
+  corsOrigins: string[];
   gcs: {
     bucketName?: string;
     projectId?: string;
@@ -22,6 +23,10 @@ export const config: AppConfig = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
   databaseUrl: process.env.DATABASE_URL,
+  corsOrigins: (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
   gcs: {
     bucketName: process.env.GCS_BUCKET_NAME,
     projectId: process.env.GOOGLE_CLOUD_PROJECT,
