@@ -17,6 +17,7 @@ const VALIDATING_STATUSES: OrderStatus[] = [
 
 const orderInclude = {
   cart: { include: { cartItems: { include: { article: true } } } },
+  user: { select: { email: true } },
 } satisfies Prisma.OrderInclude;
 
 const router = Router();
