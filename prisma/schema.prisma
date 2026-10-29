@@ -55,6 +55,7 @@ model Article {
   category    Category?  @relation(fields: [categoryId], references: [id])
   cartItems   CartItem[]
 
+  @@index([categoryId])
   @@map("articles")
 }
 
@@ -80,6 +81,7 @@ model Cart {
   cartItems CartItem[]
   order     Order?
 
+  @@index([userId])
   @@map("carts")
 }
 
@@ -91,6 +93,7 @@ model CartItem {
   cart      Cart     @relation(fields: [cartId], references: [id])
   article   Article  @relation(fields: [articleId], references: [id])
 
+  @@index([cartId])
   @@map("cart_items")
 }
 
@@ -106,5 +109,6 @@ model Order {
   user            User        @relation(fields: [userId], references: [id])
   cart            Cart        @relation(fields: [cartId], references: [id])
 
+  @@index([userId])
   @@map("orders")
 }
