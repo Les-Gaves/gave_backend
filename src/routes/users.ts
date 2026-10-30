@@ -48,4 +48,22 @@ router.get(
   }),
 );
 
+router.patch(
+  '/me',
+  requireAuth,
+  attachDbUser,
+  asyncHandler(async (req, res) => {
+    const body = req.body ?? {};
+    const data = {
+      ...('first_name' in body && { firstName: optionalString(body.first_name) }),
+      ...('last_name' in body && { lastName: optionalString(body.last_name) }),
+      ...('phone' in body && { phone: optionalString(body.phone) }),
+    };
+
+    const user = await prisma.user.update({ where: { id: getDbUser(res).id }, data });
+    const cart = await getOrCreateActiveCart(user.id);
+    res.json({ ...user, cart_id: cart.id });
+  }),
+);
+
 export default router;
