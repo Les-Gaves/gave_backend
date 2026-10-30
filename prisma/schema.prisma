@@ -6,15 +6,6 @@ generator client {
   provider = "prisma-client-js"
 }
 
-enum CategoryStatus {
-  electronics
-  clothing
-  food
-  other
-
-  @@map("category_status")
-}
-
 enum UserRole {
   user
   admin
