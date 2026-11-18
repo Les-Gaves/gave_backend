@@ -22,4 +22,4 @@ COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 8080
 # Apply pending migrations, then start the server
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/bin/www.js"]
+CMD ["node", "dist/bin/www.js"]
