@@ -1,0 +1,71 @@
+# Pipeline CI/CD - gave-backend (Express + Prisma) 
+
+steps:
+  # 1. Build de l'image Docker avec tag commit et latest
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:$COMMIT_SHA'
+      - '-t'
+      - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:latest'
+      - '.'
+
+  # 2. Envoi de l'image sur Google Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend'
+
+  # 3. Déploiement automatique sur Google Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'gave-backend'
+      - '--image'
+      - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:$COMMIT_SHA'
+      - '--region'
+      - '$_LOCATION'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--port'
+      - '8080'
+      - '--min-instances'
+      - '0'
+      - '--max-instances'
+      - '8'
+      - '--concurrency'
+      - '50'
+      - '--cpu-throttling'
+      - '--cpu-boost'
+      - '--cpu'
+      - '1'
+      - '--memory'
+      - '512Mi'
+      - '--timeout'
+      - '300'
+      - '--set-cloudsql-instances'
+      - '$_CLOUDSQL_INSTANCE'
+      - '--service-account'
+      - '$_RUNTIME_SA'
+      - '--update-env-vars'
+      - 'NODE_ENV=production,GCS_BUCKET_NAME=images_gave,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,FIREBASE_PROJECT_ID=$PROJECT_ID,FIREBASE_CLIENT_EMAIL=firebase-adminsdk-fbsvc@$PROJECT_ID.iam.gserviceaccount.com,CORS_ORIGINS=$_CORS_ORIGINS'
+      - '--update-secrets'
+      - 'DATABASE_URL=DATABASE_URL:latest,FIREBASE_PRIVATE_KEY=FIREBASE_PRIVATE_KEY:latest'
+
+substitutions:
+  _LOCATION: 'europe-west1'
+  _CLOUDSQL_INSTANCE: 'gave-64:europe-west9:gave-bdd-dev'
+  _RUNTIME_SA: '190425491239-compute@developer.gserviceaccount.com'
+  _CORS_ORIGINS: 'https://gave-shopping.cloud.run'
+
+images:
+  - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:$COMMIT_SHA'
+  - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
