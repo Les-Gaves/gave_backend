@@ -188,3 +188,64 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/jso
 ```
 
 Without a token, protected endpoints return `401`. The token expires after one hour.
+
+
+## Deployment (CI/CD)
+ 
+The backend is built and deployed to **Cloud Run** by **Cloud Build** (`cloudbuild.yaml`) on every push to `main`:
+ 
+1. `docker build` of the image (see `Dockerfile`), tagged with the commit SHA and `latest`
+2. `docker push` to Artifact Registry (`europe-west1-docker.pkg.dev/<project>/gave-repo/backend`)
+3. `gcloud run deploy gave-backend` with the settings below
+Manual run: **Cloud Build → Triggers → Run** (branch `main`).
+ 
+Cloud Run injects `PORT=8080`; the container only starts the server (`node dist/bin/www.js`).
+`DATABASE_URL` and `FIREBASE_PRIVATE_KEY` come from Secret Manager. On Cloud Run the database is reached through the Cloud SQL socket:
+ 
+```
+postgresql://USER:PASS@localhost/DB?host=/cloudsql/<project>:<region>:<instance>&connection_limit=5
+```
+ 
+## Database migrations in production
+ 
+Migrations are **not** applied at container startup (a slow or failing migration would prevent the port from opening and break cold starts). Apply them separately when `schema.prisma` changes, for example with a Cloud Run Job running:
+ 
+```
+node_modules/.bin/prisma migrate deploy
+```
+ 
+(with the `DATABASE_URL` secret and the Cloud SQL connection attached), or locally through the Cloud SQL Auth Proxy.
+ 
+## Scalability settings
+ 
+| Setting | Value |
+|---|---|
+| Concurrency (`--concurrency`) | 50 requests / instance |
+| Min instances | 0 (scale to zero) |
+| Max instances | 8 |
+| CPU / memory | 1 vCPU / 512 MiB |
+| Prisma `connection_limit` | 5 per instance |
+ 
+Connection budget: 8 instances x 5 connections = **40 connections max**, which must stay below the Cloud SQL `max_connections`.
+ 
+## Load testing
+ 
+A [k6](https://k6.io) scenario is provided in `loadtest/k6-load.js`. It ramps the arrival rate from 10 to 200 requests/s (about 14 minutes) on the public routes `/api/articles`, `/api/categories`, `/health` and `/`. Thresholds: error rate < 1 %, p95 < 800 ms.
+ 
+```bash
+k6 run -e BASE_URL=https://<cloud-run-url> loadtest/k6-load.js
+# or, without installing k6:
+docker run --rm -i -e BASE_URL=https://<cloud-run-url> grafana/k6 run - < loadtest/k6-load.js
+```
+ 
+## Observability
+ 
+Cloud Monitoring metrics to follow during the test (filter `service_name = gave-backend`):
+ 
+- `run.googleapis.com/container/instance_count` : active instances
+- `run.googleapis.com/request_count` : requests per second and response codes
+- `run.googleapis.com/request_latencies` : p50 / p95 / p99
+- `run.googleapis.com/container/cpu/utilizations` and `memory/utilizations`
+- `cloudsql.googleapis.com/database/postgresql/num_backends` : open connections
+- `cloudsql.googleapis.com/database/cpu/utilization` : Cloud SQL CPU
+ 
