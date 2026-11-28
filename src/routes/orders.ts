@@ -41,7 +41,11 @@ router.post(
 
       let totalCents = 0;
       for (const item of cart.cartItems) {
-        if (item.quantity > item.article.stock) {
+        const updated = await tx.article.updateMany({
+          where: { id: item.articleId, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (updated.count === 0) {
           throw new HttpError(409, `Stock insuffisant : ${item.article.name}`);
         }
         totalCents += Math.round(Number(item.article.price) * 100) * item.quantity;
