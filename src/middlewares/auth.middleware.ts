@@ -6,7 +6,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({
-      message: 'Unauthorized: Missing or malformed authorization token'
+      error: 'Unauthorized: Missing or malformed authorization token'
     });
     return;
   }
@@ -19,8 +19,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     next();
   } catch (error: any) {
     res.status(401).json({
-      message: 'Unauthorized: Invalid or expired token',
-      error: error?.message || 'Authentication failed'
+      error: error?.message || 'Unauthorized: Invalid or expired token'
     });
   }
 }

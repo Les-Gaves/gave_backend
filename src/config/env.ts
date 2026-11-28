@@ -6,6 +6,7 @@ export interface AppConfig {
   port: number;
   nodeEnv: string;
   databaseUrl?: string;
+  dbPoolMax: number;
   corsOrigins: string[];
   gcs: {
     bucketName?: string;
@@ -23,6 +24,7 @@ export const config: AppConfig = {
   port: parseInt(process.env.PORT || '3000', 10),
   nodeEnv: process.env.NODE_ENV || 'development',
   databaseUrl: process.env.DATABASE_URL,
+  dbPoolMax: parseInt(process.env.DB_POOL_MAX || '5', 10),
   corsOrigins: (process.env.CORS_ORIGINS || '')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))

@@ -21,5 +21,5 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 8080
-# Apply pending migrations, then start the server
+# Start the server (migrations are applied separately via Cloud Run Job / prisma migrate deploy)
 CMD ["node", "dist/bin/www.js"]

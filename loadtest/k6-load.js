@@ -51,7 +51,7 @@ export default function () {
   else path = "/";
 
   const res = http.get(`${BASE_URL}${path}`);
-  durationHealth.add(res.timings.duration);
+  if (path === "/health") durationHealth.add(res.timings.duration);
   const ok = check(res, { "status 200": (x) => x.status === 200 });
   errorRate.add(!ok);
   sleep(0.1);

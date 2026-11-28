@@ -8,7 +8,7 @@ export const attachDbUser = asyncHandler(async (req, res, next) => {
   if (!uid) throw new HttpError(401, 'Non authentifié');
 
   const user = await prisma.user.findUnique({ where: { id: uid } });
-  if (!user) throw new HttpError(403, 'Utilisateur non synchronisé : appelez POST /users/sync');
+  if (!user) throw new HttpError(403, 'Utilisateur non synchronisé : appelez POST /api/users/sync');
 
   res.locals.dbUser = user;
   next();
