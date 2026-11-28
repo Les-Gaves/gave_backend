@@ -3,6 +3,7 @@ import { prisma } from '../config/db';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { attachDbUser } from '../middlewares/user.middleware';
 import { requireAdmin } from '../middlewares/admin.middleware';
+import { generateV4ReadSignedUrl } from '../services/storage.service';
 import { asyncHandler, HttpError, parseId } from '../utils/http';
 
 const router = Router();
@@ -14,7 +15,16 @@ router.get(
       req.query.category_id !== undefined
         ? { categoryId: parseId(req.query.category_id, 'category_id') }
         : {};
-    res.json(await prisma.article.findMany({ where, orderBy: { id: 'asc' } }));
+    const articles = await prisma.article.findMany({ where, orderBy: { id: 'asc' } });
+    const withUrls = await Promise.all(
+      articles.map(async (article) => ({
+        ...article,
+        imageUrl: article.imagePath
+          ? await generateV4ReadSignedUrl(article.imagePath, 60).catch(() => null)
+          : null,
+      })),
+    );
+    res.json(withUrls);
   }),
 );
 
