@@ -53,7 +53,7 @@ steps:
       - '--service-account'
       - '$_RUNTIME_SA'
       - '--update-env-vars'
-      - 'NODE_ENV=production,GCS_BUCKET_NAME=images_gave,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,FIREBASE_PROJECT_ID=$PROJECT_ID,FIREBASE_CLIENT_EMAIL=firebase-adminsdk-fbsvc@$PROJECT_ID.iam.gserviceaccount.com,CORS_ORIGINS=$_CORS_ORIGINS'
+      - '^;^NODE_ENV=production;DB_POOL_MAX=5;GCS_BUCKET_NAME=images_gave;GOOGLE_CLOUD_PROJECT=$PROJECT_ID;FIREBASE_PROJECT_ID=$PROJECT_ID;FIREBASE_CLIENT_EMAIL=firebase-adminsdk-fbsvc@$PROJECT_ID.iam.gserviceaccount.com;CORS_ORIGINS=$_CORS_ORIGINS'
       - '--update-secrets'
       - 'DATABASE_URL=DATABASE_URL:latest,FIREBASE_PRIVATE_KEY=FIREBASE_PRIVATE_KEY:latest'
 
@@ -61,7 +61,7 @@ substitutions:
   _LOCATION: 'europe-west9'
   _CLOUDSQL_INSTANCE: 'gave-64:europe-west9:gave-bdd-dev'
   _RUNTIME_SA: '190425491239-compute@developer.gserviceaccount.com'
-  _CORS_ORIGINS: 'https://gave-shopping.cloud.run'
+  _CORS_ORIGINS: 'https://gave-frontend-190425491239.europe-west9.run.app,https://boutique-bda.web.app,https://boutique-bda.firebaseapp.com'
 
 images:
   - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:$COMMIT_SHA'
