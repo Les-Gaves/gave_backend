@@ -61,7 +61,7 @@ substitutions:
   _LOCATION: 'europe-west9'
   _CLOUDSQL_INSTANCE: 'gave-64:europe-west9:gave-bdd-dev'
   _RUNTIME_SA: 'gave-backend-sa@gave-64.iam.gserviceaccount.com'
-  _CORS_ORIGINS: 'https://gave-frontend-190425491239.europe-west9.run.app,https://boutique-bda.web.app,https://boutique-bda.firebaseapp.com'
+  _CORS_ORIGINS: 'https://gave-shopping.cloud.run,https://gave-frontend-190425491239.europe-west9.run.app'
 
 images:
   - '$_LOCATION-docker.pkg.dev/$PROJECT_ID/gave-repo/backend:$COMMIT_SHA'
