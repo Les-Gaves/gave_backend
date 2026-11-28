@@ -29,6 +29,8 @@ Key environment variables:
 - `PORT`: Server port (default: `3000`)
 - `NODE_ENV`: Application environment (`development` / `production`)
 - `DATABASE_URL`: PostgreSQL connection URL (e.g. `postgresql://user:pass@host:port/db?schema=public`, or a Cloud SQL socket URI)
+- `DB_POOL_MAX`: Maximum PostgreSQL pool connections per instance for `PrismaPg` (default: `5`)
+- `CORS_ORIGINS`: Comma-separated list of allowed frontend origins (`http://localhost:*` is always allowed)
 - `GCS_BUCKET_NAME`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_APPLICATION_CREDENTIALS`: Google Cloud Storage configuration
 - `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: Firebase Admin credentials. The private key must be on a single line, wrapped in double quotes, with the literal `\n` sequences from the service account JSON file.
 
@@ -195,15 +197,15 @@ Without a token, protected endpoints return `401`. The token expires after one h
 The backend is built and deployed to **Cloud Run** by **Cloud Build** (`cloudbuild.yaml`) on every push to `main`:
  
 1. `docker build` of the image (see `Dockerfile`), tagged with the commit SHA and `latest`
-2. `docker push` to Artifact Registry (`europe-west1-docker.pkg.dev/<project>/gave-repo/backend`)
-3. `gcloud run deploy gave-backend` with the settings below
+2. `docker push` to Artifact Registry (`europe-west9-docker.pkg.dev/<project>/gave-repo/backend`)
+3. `gcloud run deploy gave-backend` in `europe-west9` (co-located with Cloud SQL) under the dedicated least-privilege service account `gave-backend-sa@gave-64.iam.gserviceaccount.com`
 Manual run: **Cloud Build → Triggers → Run** (branch `main`).
  
 Cloud Run injects `PORT=8080`; the container only starts the server (`node dist/bin/www.js`).
 `DATABASE_URL` and `FIREBASE_PRIVATE_KEY` come from Secret Manager. On Cloud Run the database is reached through the Cloud SQL socket:
  
 ```
-postgresql://USER:PASS@localhost/DB?host=/cloudsql/<project>:<region>:<instance>&connection_limit=5
+postgresql://USER:PASS@localhost/DB?host=/cloudsql/<project>:europe-west9:<instance>
 ```
  
 ## Database migrations in production
@@ -220,13 +222,15 @@ node_modules/.bin/prisma migrate deploy
  
 | Setting | Value |
 |---|---|
+| Region | `europe-west9` (Paris, co-located with Cloud SQL) |
 | Concurrency (`--concurrency`) | 50 requests / instance |
 | Min instances | 0 (scale to zero) |
 | Max instances | 8 |
-| CPU / memory | 1 vCPU / 512 MiB |
-| Prisma `connection_limit` | 5 per instance |
+| CPU / memory | 1 vCPU / 512 MiB (`--cpu-throttling`, `--cpu-boost`) |
+| `PrismaPg` pool (`DB_POOL_MAX`) | 5 connections / instance |
+| Signed image URLs | In-memory cache (55 min TTL) + inlined in `GET /api/articles` |
  
-Connection budget: 8 instances x 5 connections = **40 connections max**, which must stay below the Cloud SQL `max_connections`.
+Connection budget: 8 instances x 5 connections = **40 connections max**, which stays below the Cloud SQL `max_connections`.
  
 ## Load testing
  
