@@ -58,7 +58,7 @@ steps:
       - 'DATABASE_URL=DATABASE_URL:latest,FIREBASE_PRIVATE_KEY=FIREBASE_PRIVATE_KEY:latest'
 
 substitutions:
-  _LOCATION: 'europe-west1'
+  _LOCATION: 'europe-west9'
   _CLOUDSQL_INSTANCE: 'gave-64:europe-west9:gave-bdd-dev'
   _RUNTIME_SA: '190425491239-compute@developer.gserviceaccount.com'
   _CORS_ORIGINS: 'https://gave-shopping.cloud.run'
